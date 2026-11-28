@@ -50,8 +50,8 @@ export function HomePage() {
           <AlertCircle className="h-4 w-4" />
           <AlertTitle>Backend API Unavailable</AlertTitle>
           <AlertDescription>
-            Could not load the contract portfolio. Verify the backend container is running and
-            refresh the page.
+            Could not load the contract portfolio. Please verify the backend API and database
+            connection, then refresh the page.
           </AlertDescription>
         </Alert>
       </section>
