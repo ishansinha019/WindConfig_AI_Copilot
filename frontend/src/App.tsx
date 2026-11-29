@@ -3,6 +3,7 @@ import { Wind } from "lucide-react";
 
 import { ActingUserPicker } from "./components/ActingUserPicker";
 import { HealthStatus } from "./components/HealthStatus";
+import { ThemeToggle } from "./components/ThemeToggle";
 import { Toaster } from "./components/ui/sonner";
 import homepageBg from "./images/contractpage.jpg";
 import { AvConfigWizardPage } from "./pages/AvConfigWizardPage";
@@ -33,9 +34,10 @@ export function App() {
               </span>
             </span>
           </Link>
-          <div className="flex flex-wrap items-center gap-4">
+          <div className="flex flex-wrap items-center gap-3">
             <ActingUserPicker />
             <HealthStatus />
+            <ThemeToggle />
           </div>
         </div>
       </header>

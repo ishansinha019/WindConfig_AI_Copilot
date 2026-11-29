@@ -236,7 +236,7 @@ export function AvConfigWizardPage() {
 
   return (
     <section className="space-y-6">
-      <div className="space-y-2">
+      <div className="space-y-2 rounded-lg border border-border/80 bg-card/90 p-5 shadow-sm backdrop-blur-md">
         <button
           type="button"
           onClick={handleBackToContracts}
