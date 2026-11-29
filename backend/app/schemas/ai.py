@@ -15,7 +15,7 @@ class CitationItem(BaseModel):
 
 class AIStatusResponse(BaseModel):
     available: bool
-    provider: str = "ollama"
+    provider: str = "gemini"
     model: str
     knowledge_chunks: int
     detail: str | None = None

@@ -93,7 +93,7 @@ export function AiAssistantPanel({
         <div className="flex items-center gap-2">
           <Bot className="h-5 w-5 text-primary" aria-hidden="true" />
           <div>
-            <CardTitle className="text-base">Local AI & RAG Copilot</CardTitle>
+            <CardTitle className="text-base">AI & RAG Copilot</CardTitle>
             <p className="text-xs text-muted-foreground">
               Explains readiness errors, summarizes configs, and answers domain questions from{" "}
               <code className="text-[11px]">docs/knowledge</code>.
@@ -112,8 +112,8 @@ export function AiAssistantPanel({
               }
             >
               {aiAvailable
-                ? `Ollama Online (${statusQuery.data.model})`
-                : `AI Offline · ${statusQuery.data.knowledge_chunks} KB chunks indexed`}
+                ? `Gemini Online (${statusQuery.data.model})`
+                : `AI Unconfigured · ${statusQuery.data.knowledge_chunks} KB chunks indexed`}
             </Badge>
           )}
         </div>
@@ -124,11 +124,12 @@ export function AiAssistantPanel({
           <Alert className="border-slate-200 bg-slate-50 text-slate-800">
             <Info className="h-4 w-4 text-slate-600" />
             <AlertTitle className="text-xs font-semibold">
-              Local AI (Ollama) is not running in this environment
+              Gemini API key is not configured
             </AlertTitle>
             <AlertDescription className="text-xs text-muted-foreground">
               Core contract configuration, deterministic readiness validation, and publishing still
-              work normally. Start Ollama locally to enable AI explanations.
+              work normally. Set <code className="text-[11px]">GEMINI_API_KEY</code> on the backend
+              to enable AI explanations.
             </AlertDescription>
           </Alert>
         )}

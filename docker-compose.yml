@@ -25,7 +25,7 @@ services:
       ENVIRONMENT: local
       DATABASE_URL: postgresql+psycopg://windconfig:windconfig@postgres:5432/windconfig
       FRONTEND_ORIGIN: http://localhost:5173
-      OLLAMA_BASE_URL: http://host.docker.internal:11434
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
     ports:
       - "8000:8000"
     depends_on:

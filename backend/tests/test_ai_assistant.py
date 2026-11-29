@@ -1,17 +1,18 @@
 from __future__ import annotations
 
+import httpx
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.db.seed import NORTH_RIDGE_CONTRACT_ID, seed_database
-from app.services.ai_client import AIUnavailableError
+from app.services.ai_client import GeminiClient
 from app.services.ai_knowledge import KnowledgeRetriever
 
 NORTH_RIDGE_ID = str(NORTH_RIDGE_CONTRACT_ID)
 
 
 class FakeHealthyLLM:
-    model = "qwen2.5:7b-instruct"
+    model = "gemini-2.5-flash"
 
     def is_available(self) -> tuple[bool, str | None]:
         return True, None
@@ -20,21 +21,13 @@ class FakeHealthyLLM:
         return f"Grounded AI response for: {user_prompt[:80]}"
 
 
-class FakeOfflineLLM:
-    model = "qwen2.5:7b-instruct"
-
-    def is_available(self) -> tuple[bool, str | None]:
-        return False, "Connection refused at http://localhost:11434"
-
-    def chat(self, system_prompt: str, user_prompt: str) -> str:
-        raise AIUnavailableError("Local AI (Ollama) is not reachable at http://localhost:11434.")
-
-
 def test_knowledge_retriever_loads_and_ranks_domain_docs() -> None:
     retriever = KnowledgeRetriever()
     assert len(retriever.chunks) >= 15
 
-    overlap_hits = retriever.search("What happens when two published configs overlap on turbines and dates?", top_k=3)
+    overlap_hits = retriever.search(
+        "What happens when two published configs overlap on turbines and dates?", top_k=3
+    )
     assert len(overlap_hits) >= 1
     assert any("overlap" in hit.source.lower() for hit in overlap_hits)
 
@@ -43,27 +36,40 @@ def test_knowledge_retriever_loads_and_ranks_domain_docs() -> None:
     assert any("tba" in hit.source.lower() for hit in tba_hits)
 
 
-def test_ai_status_reports_offline_gracefully(client: TestClient, monkeypatch) -> None:
+def test_ai_status_and_chat_when_gemini_key_missing(client: TestClient, monkeypatch) -> None:
     from app.api.v1 import ai as ai_router
 
-    monkeypatch.setattr(ai_router, "get_llm_client", lambda: FakeOfflineLLM())
+    monkeypatch.setattr(ai_router, "get_llm_client", lambda: GeminiClient(api_key=""))
 
-    res = client.get("/api/v1/ai/status")
-    assert res.status_code == 200
-    data = res.json()
+    status_res = client.get("/api/v1/ai/status")
+    assert status_res.status_code == 200
+    data = status_res.json()
     assert data["available"] is False
+    assert data["provider"] == "gemini"
     assert data["knowledge_chunks"] >= 15
-    assert "Connection refused" in data["detail"]
+    assert "GEMINI_API_KEY" in data["detail"]
+
+    chat_res = client.post("/api/v1/ai/chat", json={"question": "What is TBA?"})
+    assert chat_res.status_code == 503
+    assert "GEMINI_API_KEY" in chat_res.json()["detail"]
 
 
-def test_ai_chat_returns_503_when_ollama_offline(client: TestClient, monkeypatch) -> None:
-    from app.api.v1 import ai as ai_router
+def test_gemini_client_parses_response_and_handles_http_errors(monkeypatch) -> None:
+    def fake_post_ok(self, url: str, json: dict, headers: dict):
+        assert headers["x-goog-api-key"] == "test-key"
+        return httpx.Response(
+            200,
+            json={
+                "candidates": [
+                    {"content": {"parts": [{"text": "TBA stands for Time-Based Availability."}]}}
+                ]
+            },
+            request=httpx.Request("POST", url),
+        )
 
-    monkeypatch.setattr(ai_router, "get_llm_client", lambda: FakeOfflineLLM())
-
-    res = client.post("/api/v1/ai/chat", json={"question": "What is TBA?"})
-    assert res.status_code == 503
-    assert "Ollama" in res.json()["detail"]
+    monkeypatch.setattr(httpx.Client, "post", fake_post_ok)
+    client = GeminiClient(api_key="test-key", model="gemini-2.5-flash")
+    assert client.chat("sys", "What is TBA?") == "TBA stands for Time-Based Availability."
 
 
 def test_ai_chat_returns_grounded_answer_and_citations(
@@ -93,7 +99,6 @@ def test_ai_readiness_preserves_deterministic_validation(
     seed_database(db_session)
     monkeypatch.setattr(ai_router, "get_llm_client", lambda: FakeHealthyLLM())
 
-    # Create an incomplete draft (missing dates, turbines, formula, alarms, details)
     create_res = client.post(
         f"/api/v1/contracts/{NORTH_RIDGE_ID}/availability-configurations",
         json={
@@ -112,7 +117,6 @@ def test_ai_readiness_preserves_deterministic_validation(
     )
     assert res.status_code == 200
     data = res.json()
-    # AI must never override deterministic validation
     assert data["is_valid"] is False
     assert len(data["blocking_errors"]) > 0
     assert "Grounded AI response" in data["explanation"]
@@ -127,22 +131,23 @@ def test_ai_summary_and_compare_drafts(
     seed_database(db_session)
     monkeypatch.setattr(ai_router, "get_llm_client", lambda: FakeHealthyLLM())
 
-    # Fetch a seeded v2 config on North Ridge
     list_res = client.get(f"/api/v1/contracts/{NORTH_RIDGE_ID}/availability-configurations").json()
-    v2_cfg = next(c for c in list_res["availability_configurations"] if c["calculation_type"] in ("TBA", "YBA", "RBA"))
+    v2_cfg = next(
+        c
+        for c in list_res["availability_configurations"]
+        if c["calculation_type"] in ("TBA", "YBA", "RBA")
+    )
     acid = v2_cfg["id"]
     detail = client.get(f"/api/v1/contracts/{NORTH_RIDGE_ID}/availability-configurations/{acid}").json()
     v1_id = detail["latest_version"]["id"]
     snap = detail["latest_version"]["snapshot_data"]
 
-    # Summary
     sum_res = client.post(
         f"/api/v1/contracts/{NORTH_RIDGE_ID}/availability-configurations/{acid}/versions/{v1_id}/ai/summary"
     )
     assert sum_res.status_code == 200
     assert "Grounded AI response" in sum_res.json()["summary"]
 
-    # Save v2 with changed park availability and compare
     modified = dict(snap)
     modified["details"] = dict(snap["details"], park_availability_pct=98.2)
     v2_res = client.post(
