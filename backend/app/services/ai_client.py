@@ -91,7 +91,11 @@ class GeminiClient:
             raise AIUnavailableError("Gemini API returned no response candidates.")
 
         parts = (candidates[0].get("content") or {}).get("parts") or []
-        text_chunks = [part.get("text", "") for part in parts if isinstance(part, dict)]
+        text_chunks = [
+            part.get("text", "")
+            for part in parts
+            if isinstance(part, dict) and not part.get("thought")
+        ]
         content = "".join(text_chunks).strip()
         if not content:
             raise AIUnavailableError("Gemini API returned an empty response.")

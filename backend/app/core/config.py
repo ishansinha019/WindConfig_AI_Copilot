@@ -11,9 +11,9 @@ class Settings(BaseSettings):
     )
     frontend_origin: str = "http://localhost:5173"
     gemini_api_key: str | None = None
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"
     gemini_timeout_seconds: float = 20.0
-    gemini_max_output_tokens: int = 800
+    gemini_max_output_tokens: int = 1500
     knowledge_dir: str | None = None
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")

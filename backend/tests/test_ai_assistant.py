@@ -12,7 +12,7 @@ NORTH_RIDGE_ID = str(NORTH_RIDGE_CONTRACT_ID)
 
 
 class FakeHealthyLLM:
-    model = "gemini-2.5-flash"
+    model = "gemini-3.5-flash-lite"
 
     def is_available(self) -> tuple[bool, str | None]:
         return True, None
@@ -61,14 +61,21 @@ def test_gemini_client_parses_response_and_handles_http_errors(monkeypatch) -> N
             200,
             json={
                 "candidates": [
-                    {"content": {"parts": [{"text": "TBA stands for Time-Based Availability."}]}}
+                    {
+                        "content": {
+                            "parts": [
+                                {"thought": True, "text": "Internal reasoning..."},
+                                {"text": "TBA stands for Time-Based Availability."},
+                            ]
+                        }
+                    }
                 ]
             },
             request=httpx.Request("POST", url),
         )
 
     monkeypatch.setattr(httpx.Client, "post", fake_post_ok)
-    client = GeminiClient(api_key="test-key", model="gemini-2.5-flash")
+    client = GeminiClient(api_key="test-key", model="gemini-3.5-flash-lite")
     assert client.chat("sys", "What is TBA?") == "TBA stands for Time-Based Availability."
 
 
