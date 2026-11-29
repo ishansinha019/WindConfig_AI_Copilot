@@ -162,6 +162,41 @@ export type CatalogResponse = {
   high_wind_variants: Array<{ code: string; name: string; description: string }>;
 };
 
+export type CitationItem = {
+  source: string;
+  heading: string;
+  score: number;
+};
+
+export type AIStatusResponse = {
+  available: boolean;
+  provider: string;
+  model: string;
+  knowledge_chunks: number;
+  detail: string | null;
+};
+
+export type AISummaryResponse = {
+  summary: string;
+  model: string;
+  citations: CitationItem[];
+};
+
+export type AIReadinessResponse = {
+  is_valid: boolean;
+  blocking_errors: ReadinessIssue[];
+  warnings: ReadinessIssue[];
+  explanation: string;
+  model: string;
+  citations: CitationItem[];
+};
+
+export type AIChatResponse = {
+  answer: string;
+  model: string;
+  citations: CitationItem[];
+};
+
 export async function getHealth(): Promise<HealthResponse> {
   const response = await fetch(`${apiBaseUrl}/api/v1/health`);
   if (!response.ok) {
@@ -351,4 +386,60 @@ export async function getAvailabilityDiff(
     throw new Error("Could not compute version diff");
   }
   return response.json() as Promise<AvDiffResponse>;
+}
+
+export async function getAiStatus(): Promise<AIStatusResponse> {
+  const response = await fetch(`${apiBaseUrl}/api/v1/ai/status`);
+  if (!response.ok) {
+    throw new Error("Could not check AI status");
+  }
+  return response.json() as Promise<AIStatusResponse>;
+}
+
+export async function getAiSummary(
+  contractId: string,
+  configId: string,
+  versionId: string,
+): Promise<AISummaryResponse> {
+  const response = await fetch(
+    `${apiBaseUrl}/api/v1/contracts/${contractId}/availability-configurations/${configId}/versions/${versionId}/ai/summary`,
+    { method: "POST" },
+  );
+  if (!response.ok) {
+    const err = (await response.json().catch(() => ({}))) as { detail?: string };
+    throw new ApiError(response.status, err.detail ?? "Failed to generate AI summary");
+  }
+  return response.json() as Promise<AISummaryResponse>;
+}
+
+export async function getAiReadiness(
+  contractId: string,
+  configId: string,
+  versionId: string,
+): Promise<AIReadinessResponse> {
+  const response = await fetch(
+    `${apiBaseUrl}/api/v1/contracts/${contractId}/availability-configurations/${configId}/versions/${versionId}/ai/readiness`,
+    { method: "POST" },
+  );
+  if (!response.ok) {
+    const err = (await response.json().catch(() => ({}))) as { detail?: string };
+    throw new ApiError(response.status, err.detail ?? "Failed to explain readiness");
+  }
+  return response.json() as Promise<AIReadinessResponse>;
+}
+
+export async function askAiChat(
+  question: string,
+  contractId?: string,
+): Promise<AIChatResponse> {
+  const response = await fetch(`${apiBaseUrl}/api/v1/ai/chat`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ question, contract_id: contractId ?? null }),
+  });
+  if (!response.ok) {
+    const err = (await response.json().catch(() => ({}))) as { detail?: string };
+    throw new ApiError(response.status, err.detail ?? "Failed to query AI assistant");
+  }
+  return response.json() as Promise<AIChatResponse>;
 }

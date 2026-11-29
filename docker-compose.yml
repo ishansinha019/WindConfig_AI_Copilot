@@ -25,6 +25,7 @@ services:
       ENVIRONMENT: local
       DATABASE_URL: postgresql+psycopg://windconfig:windconfig@postgres:5432/windconfig
       FRONTEND_ORIGIN: http://localhost:5173
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
     ports:
       - "8000:8000"
     depends_on:
@@ -34,6 +35,7 @@ services:
       - ./backend/app:/app/app
       - ./backend/alembic:/app/alembic
       - ./backend/alembic.ini:/app/alembic.ini
+      - ./docs/knowledge:/app/docs/knowledge:ro
 
   frontend:
     build:

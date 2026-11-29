@@ -11,6 +11,7 @@ import { Link, useParams } from "react-router-dom";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { AiAssistantPanel } from "@/features/ai/AiAssistantPanel";
 import { getContract } from "../lib/api";
 
 export function ContractDetailPage() {
@@ -170,6 +171,8 @@ export function ContractDetailPage() {
             </article>
           </div>
         </div>
+
+        <AiAssistantPanel contractId={contract.id} />
       </div>
     </section>
   );

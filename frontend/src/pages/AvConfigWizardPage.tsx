@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { AiAssistantPanel } from "@/features/ai/AiAssistantPanel";
 import { VersionHistoryDialog } from "@/features/av-config/components/VersionHistoryDialog";
 import { ReviewPublishPanel } from "@/features/av-config/ReviewPublishPanel";
 import {
@@ -304,6 +305,12 @@ export function AvConfigWizardPage() {
         }
         values={watchedValues}
         onJumpToStep={handleStepChange}
+      />
+
+      <AiAssistantPanel
+        contractId={contractId}
+        configId={configId}
+        latestVersionId={configQuery.data?.latest_version.id}
       />
     </section>
   );
