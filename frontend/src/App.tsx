@@ -4,7 +4,7 @@ import { Wind } from "lucide-react";
 import { ActingUserPicker } from "./components/ActingUserPicker";
 import { HealthStatus } from "./components/HealthStatus";
 import { Toaster } from "./components/ui/sonner";
-import homepageBg from "./images/homepage.png";
+import homepageBg from "./images/contractpage.png";
 import { AvConfigWizardPage } from "./pages/AvConfigWizardPage";
 import { ContractDetailPage } from "./pages/ContractDetailPage";
 import { HomePage } from "./pages/HomePage";
