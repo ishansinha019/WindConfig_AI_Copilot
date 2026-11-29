@@ -90,7 +90,7 @@ def test_contracts_list_returns_card_fields_and_av_summaries(
     res = client.get("/api/v1/contracts")
     assert res.status_code == 200
     contracts = res.json()["contracts"]
-    assert len(contracts) == 6
+    assert len(contracts) == 9
 
     first = contracts[0]
     assert "order_reason" in first

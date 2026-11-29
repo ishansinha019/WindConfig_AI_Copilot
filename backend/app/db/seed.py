@@ -42,6 +42,11 @@ EXTRA_SITES = (
     ("moor", "Amber Moor", "Maharashtra",
      ["Thistle Energy", "Moor Operations", "Moor Service"], 6, "Demo A42", 4.2, 2),
     ("lake", "Lark Lake", "Madhya Pradesh", ["Lark Generation"], 10, "Demo L54", 5.4, 1),
+    ("bluff", "Granite Bluff", "Andhra Pradesh",
+     ["BreezeLine Power", "Bluff Wind Co"], 8, "Demo B45", 4.5, 4),
+    ("creek", "Saffron Creek", "Telangana", ["Saffron Renewables"], 6, "Demo S38", 3.8, 2),
+    ("spire", "Cobalt Spire", "Odisha",
+     ["Cobalt Grid", "East Coast Wind"], 10, "Demo P52", 5.2, 5),
 )
 
 SYNTHETIC_CONTRACTS = (

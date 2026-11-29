@@ -33,7 +33,7 @@ def test_contracts_endpoint_returns_seeded_contracts(client: TestClient, db_sess
 
     assert response.status_code == 200
     data = response.json()
-    assert len(data["contracts"]) == 6
+    assert len(data["contracts"]) == len(SYNTHETIC_CONTRACTS) == 9
     contracts = {contract["id"]: contract for contract in data["contracts"]}
     north = contracts[str(NORTH_RIDGE_CONTRACT_ID)]
     assert north["name"] == "North Ridge Availability 2026"
