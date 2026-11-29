@@ -74,7 +74,7 @@ export function HomePage() {
 
 function HomeHeader() {
   return (
-    <div className="rounded-lg border border-border bg-card p-6">
+    <div className="rounded-lg border border-border/80 bg-card/90 p-6 shadow-sm backdrop-blur-md">
       <p className="text-sm font-semibold text-primary">Synthetic operations portfolio</p>
       <h1 className="mt-1.5 text-xl font-semibold text-foreground">
         Wind farm contracts & availability configurations

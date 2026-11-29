@@ -42,7 +42,7 @@ export function ContractCard({ contract }: { contract: ContractSummary }) {
   const iconClass = getIconAccent(contract.order_reason || contract.id);
 
   return (
-    <Card className="flex flex-col justify-between overflow-hidden">
+    <Card className="flex flex-col justify-between overflow-hidden bg-card/95 shadow-md backdrop-blur-sm">
       <CardHeader className="pb-3">
         <div className="flex items-start gap-3">
           <div

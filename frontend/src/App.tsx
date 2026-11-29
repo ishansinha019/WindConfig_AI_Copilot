@@ -4,14 +4,23 @@ import { Wind } from "lucide-react";
 import { ActingUserPicker } from "./components/ActingUserPicker";
 import { HealthStatus } from "./components/HealthStatus";
 import { Toaster } from "./components/ui/sonner";
+import homepageBg from "./images/homepage.png";
 import { AvConfigWizardPage } from "./pages/AvConfigWizardPage";
 import { ContractDetailPage } from "./pages/ContractDetailPage";
 import { HomePage } from "./pages/HomePage";
 
 export function App() {
   return (
-    <main className="min-h-screen bg-background text-foreground">
-      <header className="border-b border-border bg-card">
+    <main
+      className="relative min-h-screen bg-slate-950 bg-cover bg-center bg-fixed text-foreground"
+      style={{ backgroundImage: `url(${homepageBg})` }}
+    >
+      <div
+        className="pointer-events-none fixed inset-0 bg-slate-950/30"
+        aria-hidden="true"
+      />
+
+      <header className="relative z-10 border-b border-border/80 bg-card/90 shadow-sm backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl flex-col gap-4 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
           <Link to="/" className="flex items-center gap-3 text-sm font-semibold text-primary">
             <span className="flex h-10 w-10 items-center justify-center rounded-md bg-muted">
@@ -31,7 +40,7 @@ export function App() {
         </div>
       </header>
 
-      <section className="mx-auto max-w-7xl px-6 py-8">
+      <section className="relative z-10 mx-auto max-w-7xl px-6 py-8">
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/contracts/:contractId" element={<ContractDetailPage />} />
