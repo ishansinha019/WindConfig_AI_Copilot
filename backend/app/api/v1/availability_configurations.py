@@ -19,6 +19,7 @@ from app.schemas.availability_configuration import (
 from app.services.availability_configurations import (
     _load_av_config,
     _load_contract_with_assets,
+    clone_availability_configuration,
     compute_av_diff,
     create_availability_configuration,
     delete_availability_configuration,
@@ -178,3 +179,22 @@ def delete_av_config_endpoint(
 ) -> Response:
     delete_availability_configuration(db=db, contract_id=contract_id, acid=acid)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/{acid}/clone",
+    response_model=AvailabilityConfigDetail,
+    status_code=status.HTTP_201_CREATED,
+)
+def clone_av_config_endpoint(
+    contract_id: UUID,
+    acid: UUID,
+    actor: str = Depends(get_acting_user),
+    db: Session = Depends(get_db),
+) -> AvailabilityConfigDetail:
+    return clone_availability_configuration(
+        db=db,
+        contract_id=contract_id,
+        acid=acid,
+        actor=actor,
+    )

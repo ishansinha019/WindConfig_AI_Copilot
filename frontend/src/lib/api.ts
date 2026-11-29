@@ -471,3 +471,23 @@ export async function compareDraftsWithAi(
   }
   return response.json() as Promise<AICompareDraftsResponse>;
 }
+
+export async function cloneAvailabilityConfiguration(
+  contractId: string,
+  configId: string,
+): Promise<AvailabilityConfigDetail> {
+  const response = await fetch(
+    `${apiBaseUrl}/api/v1/contracts/${contractId}/availability-configurations/${configId}/clone`,
+    {
+      method: "POST",
+      headers: {
+        "X-User-Name": getActingUser(),
+      },
+    },
+  );
+  if (!response.ok) {
+    const err = (await response.json().catch(() => ({}))) as { detail?: string };
+    throw new ApiError(response.status, err.detail ?? "Failed to clone availability configuration");
+  }
+  return response.json() as Promise<AvailabilityConfigDetail>;
+}

@@ -500,8 +500,8 @@ same contract has multiple published configurations rather than unpublishing one
 
 ### A9 — Stretch (only after A8)
 - [ ] Custom alarm creation inside the tree.
-- [ ] Clone an existing AV config.
-- [ ] Hook into the AI milestone (summaries / "explain readiness errors") per `docs/PROJECT_ROADMAP.md` Milestone 7.
+- [x] Clone an existing AV config.
+- [x] Hook into the AI milestone (summaries / "explain readiness errors") per `docs/PROJECT_ROADMAP.md` Milestone 7.
 
 ---
 
@@ -598,4 +598,6 @@ personal-laptop verification.
 | 2026-11-28 | A5 | Built `AvConfigWizardPage` (new & edit modes), `WizardLayout` (left step nav, `?step=`, sticky footer, unsaved-changes guard), `BasicDetailsStep` (`DatePicker`, `Select`, outside-contract-dates hint), Zod snapshot v2 schema, and OCC 409 conflict toast with reload action. | N/A (authored on personal laptop) | `npm run lint` and `npm run build` passed inside `windconfig-frontend`. (Browser end-to-end check pending user inspection.) | `df9f847` |
 | 2026-11-28 | A6 | Built Step 2 `TurbinesStep` (contract-scoped grouped turbine table, fleet/group select-all, D4 assignment pruning), Step 3 `FormulaAlarmsStep` (calc-type-filtered formula Select + reset on type change), and `AlarmTree` (collapsible tri-state categories, required badges, per-alarm turbine Command multi-select). | N/A (authored on personal laptop) | `npm run lint` and `npm run build` passed inside `windconfig-frontend`. (Browser round-trip check pending user inspection.) | `9a82fae` |
 | 2026-11-28 | A7 | Built Step 4 `DetailsStep` (park availability + low/high wind variants), `ReviewPublishPanel` (4-step summary, clickable step-jump readiness errors/warnings, Publish action), and `VersionHistoryDialog` (version list + structural diff viewer). | N/A (authored on personal laptop) | `npm run lint` and `npm run build` passed inside `windconfig-frontend`. (Browser end-to-end publish/overlap check pending user inspection.) | `1fca781` |
-| 2026-11-28 | A8 | Installed `@playwright/test`, added `playwright.config.ts` and `e2e/av-config.spec.ts` (blocked-publish error jump + 4-step create→publish happy path), updated `README.md`, `docs/ARCHITECTURE.md`, and `docs/SESSION_NOTES.md`. | N/A (authored on personal laptop) | 15 pytest tests passed, frontend lint/build passed, and 2 Playwright E2E tests passed against the Docker Compose stack. | (pending) |
+| 2026-11-28 | A8 | Installed `@playwright/test`, added `playwright.config.ts` and `e2e/av-config.spec.ts` (blocked-publish error jump + 4-step create→publish happy path), updated `README.md`, `docs/ARCHITECTURE.md`, and `docs/SESSION_NOTES.md`. | N/A (authored on personal laptop) | 15 pytest tests passed, frontend lint/build passed, and 2 Playwright E2E tests passed against the Docker Compose stack. | `c87b51e` |
+| 2026-11-29 | M7 / Vercel | Deployed multi-service Vercel (`backend` FastAPI + `frontend` Vite SPA + Neon PostgreSQL), added GitHub Actions CI, built Okapi BM25 RAG (`97.6% Recall@4`) + Gemini 3.5 Flash-Lite AI Copilot (`summary`, `readiness`, `compare-drafts`, `chat`) with per-IP rate limiting and UI diff explainer. | N/A | 23 pytest tests passed; frontend lint/build passed; live Vercel & local Docker endpoints verified. | `d4109d6` |
+| 2026-11-29 | A9 / M9 | Added `POST .../{acid}/clone` + **Clone** action in `AvConfigMiniCard` and updated `README.md` & `INTERVIEW_STORY.md` for live Vercel + Gemini RAG architecture. | N/A | 24 pytest tests passed; frontend lint/build passed. | (pending) |

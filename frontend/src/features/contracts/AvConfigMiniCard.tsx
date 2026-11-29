@@ -1,6 +1,8 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { MoreVertical, Pencil, Trash2 } from "lucide-react";
+import { Copy, MoreVertical, Pencil, Trash2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,7 +18,10 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import type { AvailabilityConfigSummary } from "@/lib/api";
+import {
+  type AvailabilityConfigSummary,
+  cloneAvailabilityConfiguration,
+} from "@/lib/api";
 
 type AvConfigMiniCardProps = {
   contractId: string;
@@ -38,7 +43,21 @@ export function AvConfigMiniCard({
   onRequestDelete,
 }: AvConfigMiniCardProps) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const wizardPath = `/contracts/${contractId}/configurations/${config.id}`;
+
+  const cloneMutation = useMutation({
+    mutationFn: () => cloneAvailabilityConfiguration(contractId, config.id),
+    onSuccess: (cloned) => {
+      toast.success(`Cloned as "${cloned.name}"`);
+      void queryClient.invalidateQueries({ queryKey: ["contracts"] });
+      void queryClient.invalidateQueries({ queryKey: ["contract", contractId] });
+      navigate(`/contracts/${contractId}/configurations/${cloned.id}`);
+    },
+    onError: (err: Error) => {
+      toast.error(err.message);
+    },
+  });
   const isPublished = config.status === "published";
   const dateRange =
     config.start_date && config.end_date
@@ -98,6 +117,13 @@ export function AvConfigMiniCard({
               <DropdownMenuItem onClick={() => navigate(wizardPath)}>
                 <Pencil className="mr-2 h-3.5 w-3.5" />
                 Edit
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={cloneMutation.isPending}
+                onClick={() => cloneMutation.mutate()}
+              >
+                <Copy className="mr-2 h-3.5 w-3.5" />
+                {cloneMutation.isPending ? "Cloning..." : "Clone"}
               </DropdownMenuItem>
               {isPublished ? (
                 <TooltipProvider>

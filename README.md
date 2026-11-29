@@ -6,36 +6,28 @@ This project is designed as a resume-ready, local-first full-stack application. 
 
 The project uses synthetic domain-inspired data only. It does not use proprietary company data.
 
+## Live Deployment
+
+* **App URL:** [https://windconfigaicopilot.vercel.app/](https://windconfigaicopilot.vercel.app/) (Vercel Services: Vite frontend + FastAPI serverless backend + Neon PostgreSQL + Gemini 3.5 Flash-Lite RAG)
+
 ## Milestone Status
 
-- Milestones 1–6 & Availability Configuration Workflow (A1–A8): Complete (PostgreSQL domain model, GUID-scoped AV config versioning with OCC, 4-step shadcn/ui wizard, readiness/overlap validation, Playwright E2E).
-- Milestone 7+: Local AI and RAG assistant (Ollama + Chroma) next.
+- **Complete:** Milestones 1–9 & Availability Configuration Workflow (A1–A8 + Clone AV Config): PostgreSQL domain model, GUID-scoped AV config versioning with OCC, 4-step shadcn/ui wizard, deterministic readiness/overlap validation, Playwright E2E, Okapi BM25 RAG (`97.6% Recall@4` on 42 answerable eval questions), Gemini API integration with per-IP rate limiting, GitHub Actions CI, and Vercel deployment.
 
 ## Tech Stack
 
 Frontend:
-- React
-- TypeScript
-- Vite
-- Tailwind CSS
-- TanStack Query
-- shadcn/ui later in the UI milestone
+- React, TypeScript, Vite, Tailwind CSS, shadcn/ui, React Router, TanStack Query
 
-Backend:
-- FastAPI
-- Pydantic
-- SQLAlchemy later in Milestone 2
-- Alembic later in Milestone 2
-- uv for Python dependency management
+Backend & Data:
+- FastAPI, Pydantic, SQLAlchemy, Alembic, `uv`, PostgreSQL (Docker locally / Neon in production)
 
-Local services:
-- PostgreSQL
-- Chroma later in the AI milestone
-- Ollama as a local LLM runtime later in the AI milestone
+AI & RAG:
+- Pure-Python Okapi BM25 retriever over 15 domain Markdown documents (`docs/knowledge/*.md`)
+- Google Gemini API (`gemini-3.5-flash-lite`) with graceful offline fallback and per-IP sliding-window rate limiting
 
-Testing:
-- pytest
-- Playwright later in the frontend testing milestone
+Testing & CI:
+- `pytest` (24 backend tests), Playwright E2E, ESLint + TypeScript checks, GitHub Actions CI
 
 ## Project Structure
 
@@ -141,7 +133,13 @@ GET    /api/v1/contracts/{contract_id}/availability-configurations/{acid}/versio
 GET    /api/v1/contracts/{contract_id}/availability-configurations/{acid}/versions/{vid}/readiness
 POST   /api/v1/contracts/{contract_id}/availability-configurations/{acid}/versions/{vid}/publish
 GET    /api/v1/contracts/{contract_id}/availability-configurations/{acid}/diff
+POST   /api/v1/contracts/{contract_id}/availability-configurations/{acid}/clone
 DELETE /api/v1/contracts/{contract_id}/availability-configurations/{acid}
+GET    /api/v1/ai/status
+POST   /api/v1/ai/chat
+POST   /api/v1/contracts/{contract_id}/availability-configurations/{acid}/versions/{vid}/ai/summary
+POST   /api/v1/contracts/{contract_id}/availability-configurations/{acid}/versions/{vid}/ai/readiness
+POST   /api/v1/contracts/{contract_id}/availability-configurations/{acid}/ai/compare-drafts
 ```
 
 ## Environment

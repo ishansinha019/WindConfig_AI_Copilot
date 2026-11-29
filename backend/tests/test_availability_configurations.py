@@ -399,3 +399,38 @@ def test_delete_rules_and_diff(client: TestClient, db_session: Session) -> None:
 
     del_pub = client.delete(f"/api/v1/contracts/{COASTAL_PLAINS_ID}/availability-configurations/{p_id}")
     assert del_pub.status_code == 409
+
+
+def test_clone_av_config_generates_unique_names_and_new_guid(
+    client: TestClient, db_session: Session
+) -> None:
+    seed_database(db_session)
+    cp_turbines, cp_alarms = _get_contract_assets(client, COASTAL_PLAINS_ID)
+
+    snap = _make_valid_snapshot("Baseline 2028", cp_turbines[:3], cp_alarms)
+    orig = client.post(
+        f"/api/v1/contracts/{COASTAL_PLAINS_ID}/availability-configurations",
+        json={"snapshot_data": snap},
+        headers={"X-User-Name": "Avery Demo"},
+    ).json()
+
+    c1 = client.post(
+        f"/api/v1/contracts/{COASTAL_PLAINS_ID}/availability-configurations/{orig['id']}/clone",
+        headers={"X-User-Name": "Rowan Demo"},
+    )
+    assert c1.status_code == 201
+    d1 = c1.json()
+    assert d1["id"] != orig["id"]
+    assert d1["name"] == "Baseline 2028 (Copy)"
+    assert d1["status"] == "draft"
+    assert d1["created_by"] == "Rowan Demo"
+    assert d1["latest_version"]["version_number"] == 1
+    assert d1["latest_version"]["snapshot_data"]["basic_details"]["name"] == "Baseline 2028 (Copy)"
+    assert d1["latest_version"]["snapshot_data"]["turbine_ids"] == cp_turbines[:3]
+
+    # Second clone of same config increments copy suffix cleanly
+    c2 = client.post(
+        f"/api/v1/contracts/{COASTAL_PLAINS_ID}/availability-configurations/{orig['id']}/clone",
+    )
+    assert c2.status_code == 201
+    assert c2.json()["name"] == "Baseline 2028 (Copy 2)"

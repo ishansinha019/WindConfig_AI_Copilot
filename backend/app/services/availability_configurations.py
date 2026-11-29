@@ -696,3 +696,62 @@ def compute_av_diff(
         alarm_assignment_changes=assignment_changes,
         details_changes=details_changes,
     )
+
+
+def clone_availability_configuration(
+    db: Session,
+    contract_id: UUID,
+    acid: UUID,
+    actor: str,
+) -> AvailabilityConfigDetail:
+    contract = _load_contract_with_assets(db, contract_id)
+    source = next(
+        (c for c in contract.availability_configurations if c.id == acid),
+        None,
+    )
+    if source is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Availability configuration not found.",
+        )
+
+    versions = sorted(source.versions, key=lambda v: v.version_number, reverse=True)
+    if not versions:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Source availability configuration has no versions to clone.",
+        )
+
+    existing_names = {c.name.lower() for c in contract.availability_configurations}
+    candidate = f"{source.name} (Copy)"
+    suffix = 2
+    while candidate.lower() in existing_names:
+        candidate = f"{source.name} (Copy {suffix})"
+        suffix += 1
+
+    cloned_snapshot = dict(versions[0].snapshot_data or {})
+    if cloned_snapshot.get("schema_version") == 2:
+        basic = dict(cloned_snapshot.get("basic_details") or {})
+        basic["name"] = candidate
+        cloned_snapshot["basic_details"] = basic
+
+    checksum = ConfigurationVersion.calculate_checksum(cloned_snapshot)
+    new_config = AvailabilityConfiguration(
+        contract_id=contract_id,
+        name=candidate,
+        created_by=actor,
+        updated_by=actor,
+        versions=[
+            ConfigurationVersion(
+                version_number=1,
+                status=ConfigurationStatus.DRAFT,
+                snapshot_data=cloned_snapshot,
+                checksum=checksum,
+                created_by=actor,
+            )
+        ],
+    )
+    db.add(new_config)
+    db.commit()
+    db.refresh(new_config)
+    return _build_av_config_detail(_load_av_config(db, contract_id, new_config.id))

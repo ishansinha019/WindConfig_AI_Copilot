@@ -57,33 +57,28 @@ Data:
 - PostgreSQL stores structured business data.
 - Draft configurations are stored as JSON snapshots for reload and comparison.
 
-AI:
-- Ollama runs a local LLM such as Qwen, Llama, Gemma, or Mistral.
-- Local embeddings such as Nomic or BGE convert documents into vectors.
-- Chroma stores vector embeddings for local retrieval.
-- The backend retrieves relevant context and sends grounded prompts to the local model.
+AI & RAG:
+- Pure-Python Okapi BM25 retriever indexing 15 domain Markdown documents (`129` chunks, `97.6% Recall@4` across 42 answerable evaluation questions).
+- Google Gemini API (`gemini-3.5-flash-lite`) via `httpx` with per-IP sliding-window rate limiting and graceful degradation when `GEMINI_API_KEY` is unconfigured.
+- Zero heavy vector-DB binaries so the FastAPI service deploys cleanly inside Vercel's 250 MB serverless limit.
 
 Runtime:
-- Docker Compose runs the local services.
-- The app does not require paid APIs or external cloud services.
+- Docker Compose runs PostgreSQL, FastAPI backend, and Vite frontend locally.
+- Deployed live on Vercel Services (Vite SPA + FastAPI serverless functions) backed by Neon PostgreSQL.
 
 ## Why The Architecture Is Resume-Worthy
 
 This project demonstrates:
-- Full-stack development with React and FastAPI.
-- Type-safe frontend development with TypeScript.
-- Backend validation and database modeling.
-- PostgreSQL, SQLAlchemy, and Alembic.
-- Local AI integration through Ollama.
-- RAG architecture with local embeddings and Chroma.
-- Docker-based local development.
-- Automated testing with pytest and Playwright.
-- CI/CD basics with GitHub Actions.
-- Domain-driven product thinking.
+- Full-stack development with React, TypeScript, shadcn/ui, and FastAPI.
+- Optimistic Concurrency Control (OCC), immutable JSONB snapshot versioning, and partial unique indexes in PostgreSQL.
+- Deterministic validation and overlap detection separated cleanly from AI explanations.
+- Lightweight, evaluated RAG (`97.6% Recall@4` on `eval_questions.jsonl`) with Gemini 3.5 Flash-Lite and source citations.
+- Docker Compose local workflow + multi-service Vercel & Neon serverless deployment.
+- Automated testing with `pytest` (24 tests), Playwright E2E, and GitHub Actions CI.
 
 ## Example Interview Explanation
 
-"I built WindConfig AI as a local-first AI copilot for wind farm contract configuration. The idea was to model a realistic enterprise workflow from the wind domain: contract cards, turbines, production periods, alarm categories, availability rules, draft saves, and publishing. The AI layer helps users summarize configurations, explain validation errors, compare draft versions, and answer questions from a local knowledge base. I used FastAPI, Pydantic, SQLAlchemy, PostgreSQL, React, TypeScript, TanStack Query, Chroma, local embeddings, and Ollama. I intentionally kept the system free and local, with no paid APIs."
+"I built WindConfig AI Copilot as an enterprise workflow platform for wind farm availability contract configuration, deployed on Vercel with Neon PostgreSQL. Users manage contracts, organize contract-scoped turbine fleets, map alarm categories, save versioned JSONB drafts with optimistic concurrency control, and validate against overlap and compliance rules before publishing. I embedded a RAG pipeline using an evaluated Okapi BM25 retriever (`97.6% Recall@4` across 50 benchmark questions) and Gemini 3.5 Flash-Lite to summarize configurations, explain blocking readiness errors, compare draft diffs, and answer policy questions with citations—while keeping deterministic business correctness 100% in FastAPI."
 
 ## Likely Interview Questions
 
@@ -91,30 +86,29 @@ This project demonstrates:
 
 I wanted to build an AI project that connects to a real enterprise workflow instead of creating a generic chatbot. Since I understand wind domain workflows, I modeled contract and turbine configuration and added AI where it has practical value: explanation, summarization, draft comparison, and knowledge retrieval.
 
-### Why use local AI instead of a hosted API?
+### Why use a pure-Python BM25 retriever + Gemini REST instead of Chroma?
 
-The project is designed to run for free on a local desktop without paid API keys. Local AI also makes sense for enterprise-style workflows where data sensitivity matters. Even though this project uses synthetic data, the architecture demonstrates privacy-aware AI design.
+Chroma pulls in ~300–500 MB of native runtime dependencies (`onnxruntime`, `tokenizers`), which exceeds Vercel's 250 MB serverless function bundle limit. Because the domain knowledge base is curated Markdown (`docs/knowledge/*.md`), an in-process Okapi BM25 retriever with heading/filename weighting and per-source diversification achieves `97.6% Recall@4` with zero cold-start or bundle bloat, and pairs cleanly with Gemini's Free Tier REST API over `httpx`.
 
 ### What does RAG mean in this project?
 
-RAG means retrieval augmented generation. The app stores local knowledge documents as embeddings in Chroma. When the user asks a question, the backend retrieves relevant document chunks and sends them to the local LLM as context. This grounds the answer in project-specific knowledge.
+RAG means retrieval augmented generation. When a user asks a question or requests a readiness explanation, the backend retrieves the top matching sections from `docs/knowledge/*.md` via Okapi BM25, injects them into the Gemini prompt, and returns the answer along with source citations.
 
 ### Why not let AI validate everything?
 
-AI is useful for explanation, but deterministic backend rules should decide correctness. For example, contract end date validation, required fields, turbine grouping, and publish blockers should be enforced by backend logic. The AI can explain those errors in plain English.
+AI is useful for explanation, but deterministic backend rules should decide correctness. For example, date ranges, required alarm categories (`GRID`, `MAINT`), contract turbine scoping, and overlapping published config checks are enforced deterministically by FastAPI and PostgreSQL. The AI explains those errors in plain English.
 
-### What happens if Ollama is not running?
+### What happens if the AI service is unconfigured or rate-limited?
 
-The core app should still work. Users can manage contracts, save drafts, and publish valid configurations. AI features should show a clear unavailable message rather than breaking the main workflow.
+The core app still works 100%. Users can create drafts, compare diffs, validate readiness, and publish configurations. AI endpoints return structured `503` / `429` responses and the UI displays a clear status banner without interrupting the workflow.
 
 ### How is this different from a chatbot?
 
-The AI is embedded inside a real workflow. It has access to contract state, draft versions, validation results, and local knowledge documents. It supports specific user tasks instead of acting as a general conversation tool.
+The AI is embedded inside a real workflow. It has access to contract state, draft versions, structural diffs, deterministic validation blockers, and domain policy documents.
 
 ## Resume Bullet Drafts
 
-- Built a local-first AI copilot for wind farm contract configuration using React, TypeScript, FastAPI, PostgreSQL, Chroma, and Ollama.
-- Implemented draft and publish workflows with backend validation, JSON snapshots, and AI-assisted configuration summaries.
-- Designed a RAG pipeline with local embeddings and Chroma to answer domain-specific questions without paid APIs.
-- Added AI-assisted draft comparison and publish-readiness reporting for complex turbine availability configurations.
-- Containerized the application with Docker Compose and planned automated validation through pytest, Playwright, and GitHub Actions.
+- Built and deployed **WindConfig AI Copilot** (React, TypeScript, shadcn/ui, FastAPI, PostgreSQL/Neon, Vercel Services) for wind farm availability contract configuration.
+- Engineered immutable JSONB snapshot versioning, Optimistic Concurrency Control (`409 Conflict`), partial unique publish constraints, and turbine/date overlap detection in FastAPI & PostgreSQL.
+- Designed and evaluated a zero-bloat Okapi BM25 RAG pipeline over 15 domain policy docs (`97.6% Recall@4` across benchmark queries) integrated with Gemini 3.5 Flash-Lite for readiness explanations, config summaries, and draft diff analysis.
+- Automated verification with 24 `pytest` integration tests, Playwright E2E browser flows, and GitHub Actions CI.
