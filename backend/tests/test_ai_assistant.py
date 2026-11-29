@@ -173,3 +173,37 @@ def test_ai_summary_and_compare_drafts(
     assert cmp_data["diff"]["v_from_number"] == 1
     assert cmp_data["diff"]["v_to_number"] == 2
     assert "Grounded AI response" in cmp_data["explanation"]
+
+
+def test_ai_upstream_429_maps_to_friendly_429(client: TestClient, monkeypatch) -> None:
+    from app.api.v1 import ai as ai_router
+
+    def fake_post_429(self, url: str, json: dict, headers: dict):
+        return httpx.Response(429, json={"error": {"message": "Quota exceeded"}}, request=httpx.Request("POST", url))
+
+    monkeypatch.setattr(httpx.Client, "post", fake_post_429)
+    monkeypatch.setattr(ai_router, "get_llm_client", lambda: GeminiClient(api_key="test-key"))
+    ai_router.reset_rate_limiter()
+
+    res = client.post("/api/v1/ai/chat", json={"question": "What is TBA?"})
+    assert res.status_code == 429
+    assert "rate limit" in res.json()["detail"].lower()
+
+
+def test_ai_per_ip_rate_limiter_blocks_burst(client: TestClient, monkeypatch) -> None:
+    from app.api.v1 import ai as ai_router
+    from app.core.config import settings
+
+    monkeypatch.setattr(ai_router, "get_llm_client", lambda: FakeHealthyLLM())
+    monkeypatch.setattr(settings, "ai_rate_limit_per_minute", 2)
+    ai_router.reset_rate_limiter()
+
+    r1 = client.post("/api/v1/ai/chat", json={"question": "Q1"})
+    r2 = client.post("/api/v1/ai/chat", json={"question": "Q2"})
+    r3 = client.post("/api/v1/ai/chat", json={"question": "Q3"})
+
+    assert r1.status_code == 200
+    assert r2.status_code == 200
+    assert r3.status_code == 429
+    assert "rate limit" in r3.json()["detail"].lower()
+    ai_router.reset_rate_limiter()

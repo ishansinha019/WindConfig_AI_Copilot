@@ -13,6 +13,10 @@ class AIUnavailableError(RuntimeError):
     """Raised when the Gemini AI service is unconfigured, unreachable, or fails."""
 
 
+class AIRateLimitError(RuntimeError):
+    """Raised when the upstream Gemini API rate limit (HTTP 429) is exceeded."""
+
+
 class LLMClient(Protocol):
     model: str
 
@@ -77,6 +81,10 @@ class GeminiClient:
                 f"Gemini API timed out after {self.timeout_seconds}s."
             ) from exc
         except httpx.HTTPStatusError as exc:
+            if exc.response.status_code == 429:
+                raise AIRateLimitError(
+                    "Gemini API rate limit reached. Please wait a few seconds and try again."
+                ) from exc
             raise AIUnavailableError(
                 f"Gemini API request failed with HTTP {exc.response.status_code}."
             ) from exc

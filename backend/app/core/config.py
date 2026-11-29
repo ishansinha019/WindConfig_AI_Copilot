@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-3.5-flash-lite"
     gemini_timeout_seconds: float = 20.0
     gemini_max_output_tokens: int = 1500
+    ai_rate_limit_per_minute: int = 15
     knowledge_dir: str | None = None
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")

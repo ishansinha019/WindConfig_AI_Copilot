@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { History } from "lucide-react";
+import { BookOpen, History, Sparkles } from "lucide-react";
 
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,7 +23,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
-import { getAvailabilityDiff, getAvailabilityVersions } from "@/lib/api";
+import {
+  compareDraftsWithAi,
+  getAiStatus,
+  getAvailabilityDiff,
+  getAvailabilityVersions,
+} from "@/lib/api";
 
 type VersionHistoryDialogProps = {
   contractId: string;
@@ -43,6 +49,14 @@ export function VersionHistoryDialog({
     enabled: open && Boolean(contractId && configId),
   });
 
+  const aiStatusQuery = useQuery({
+    queryKey: ["ai-status"],
+    queryFn: getAiStatus,
+    enabled: open,
+    staleTime: 60_000,
+    retry: false,
+  });
+
   const versions = useMemo(() => versionsQuery.data ?? [], [versionsQuery.data]);
 
   useEffect(() => {
@@ -61,6 +75,15 @@ export function VersionHistoryDialog({
     enabled: open && Boolean(vFrom && vTo),
   });
 
+  const aiDiffMutation = useMutation({
+    mutationFn: () => compareDraftsWithAi(contractId, configId, vFrom, vTo),
+  });
+
+  const handleVersionChange = (setter: (v: string) => void, val: string) => {
+    setter(val);
+    aiDiffMutation.reset();
+  };
+
   const diff = diffQuery.data;
   const hasChanges =
     diff &&
@@ -72,6 +95,8 @@ export function VersionHistoryDialog({
       diff.removed_alarms.length > 0 ||
       diff.alarm_assignment_changes.length > 0 ||
       Object.keys(diff.details_changes).length > 0);
+
+  const aiAvailable = aiStatusQuery.data?.available ?? false;
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -115,7 +140,10 @@ export function VersionHistoryDialog({
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <Label className="text-xs">Compare from</Label>
-                  <Select value={vFrom} onValueChange={setVFrom}>
+                  <Select
+                    value={vFrom}
+                    onValueChange={(val) => handleVersionChange(setVFrom, val)}
+                  >
                     <SelectTrigger className="h-8 text-xs">
                       <SelectValue placeholder="Select base version" />
                     </SelectTrigger>
@@ -131,7 +159,10 @@ export function VersionHistoryDialog({
 
                 <div className="space-y-1.5">
                   <Label className="text-xs">Compare to</Label>
-                  <Select value={vTo} onValueChange={setVTo}>
+                  <Select
+                    value={vTo}
+                    onValueChange={(val) => handleVersionChange(setVTo, val)}
+                  >
                     <SelectTrigger className="h-8 text-xs">
                       <SelectValue placeholder="Select target version" />
                     </SelectTrigger>
@@ -147,10 +178,24 @@ export function VersionHistoryDialog({
               </div>
 
               {diff && (
-                <div className="space-y-2 rounded-md border border-border bg-muted/20 p-3.5 text-xs">
-                  <div className="font-semibold text-foreground">
-                    Diff: v{diff.v_from_number} → v{diff.v_to_number}
+                <div className="space-y-3 rounded-md border border-border bg-muted/20 p-3.5 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-semibold text-foreground">
+                      Diff: v{diff.v_from_number} → v{diff.v_to_number}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-7 text-xs"
+                      disabled={!aiAvailable || aiDiffMutation.isPending || !hasChanges}
+                      onClick={() => aiDiffMutation.mutate()}
+                    >
+                      <Sparkles className="mr-1.5 h-3.5 w-3.5" />
+                      {aiDiffMutation.isPending ? "Explaining..." : "Explain diff with AI"}
+                    </Button>
                   </div>
+
                   {!hasChanges ? (
                     <p className="text-muted-foreground">No differences between these versions.</p>
                   ) : (
@@ -199,6 +244,34 @@ export function VersionHistoryDialog({
                           {String(ch.from ?? "null")} → {String(ch.to ?? "null")}
                         </div>
                       ))}
+                    </div>
+                  )}
+
+                  {aiDiffMutation.isError && (
+                    <Alert variant="destructive">
+                      <AlertDescription className="text-xs">
+                        {aiDiffMutation.error.message}
+                      </AlertDescription>
+                    </Alert>
+                  )}
+
+                  {aiDiffMutation.data && (
+                    <div className="space-y-2 rounded-md border border-border bg-card p-3 text-xs leading-relaxed text-foreground">
+                      <div className="whitespace-pre-wrap">{aiDiffMutation.data.explanation}</div>
+                      {aiDiffMutation.data.citations.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5 border-t border-border pt-2">
+                          <BookOpen className="h-3 w-3 text-muted-foreground" />
+                          {aiDiffMutation.data.citations.map((cit, idx) => (
+                            <Badge
+                              key={`${cit.source}-${idx}`}
+                              variant="secondary"
+                              className="text-[10px]"
+                            >
+                              {cit.source}
+                            </Badge>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>

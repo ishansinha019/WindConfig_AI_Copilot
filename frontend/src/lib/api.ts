@@ -197,6 +197,13 @@ export type AIChatResponse = {
   citations: CitationItem[];
 };
 
+export type AICompareDraftsResponse = {
+  diff: AvDiffResponse;
+  explanation: string;
+  model: string;
+  citations: CitationItem[];
+};
+
 export async function getHealth(): Promise<HealthResponse> {
   const response = await fetch(`${apiBaseUrl}/api/v1/health`);
   if (!response.ok) {
@@ -442,4 +449,25 @@ export async function askAiChat(
     throw new ApiError(response.status, err.detail ?? "Failed to query AI assistant");
   }
   return response.json() as Promise<AIChatResponse>;
+}
+
+export async function compareDraftsWithAi(
+  contractId: string,
+  configId: string,
+  vFromId: string,
+  vToId: string,
+): Promise<AICompareDraftsResponse> {
+  const response = await fetch(
+    `${apiBaseUrl}/api/v1/contracts/${contractId}/availability-configurations/${configId}/ai/compare-drafts`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ v_from: vFromId, v_to: vToId }),
+    },
+  );
+  if (!response.ok) {
+    const err = (await response.json().catch(() => ({}))) as { detail?: string };
+    throw new ApiError(response.status, err.detail ?? "Failed to explain diff with AI");
+  }
+  return response.json() as Promise<AICompareDraftsResponse>;
 }
