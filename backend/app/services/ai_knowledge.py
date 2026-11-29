@@ -9,10 +9,16 @@ from pathlib import Path
 from app.core.config import settings
 
 _TOKEN_RE = re.compile(r"[a-z0-9_]+")
+_STOP_WORDS = frozenset({
+    "a", "an", "and", "are", "as", "at", "be", "by", "can", "do", "does",
+    "for", "from", "how", "i", "if", "in", "is", "it", "its", "my", "of",
+    "on", "or", "the", "this", "to", "what", "when", "which", "who", "why",
+    "with",
+})
 
 
 def _tokenize(text: str) -> list[str]:
-    return _TOKEN_RE.findall(text.lower())
+    return [tok for tok in _TOKEN_RE.findall(text.lower()) if tok not in _STOP_WORDS]
 
 
 @dataclass(frozen=True)
@@ -34,7 +40,6 @@ def resolve_knowledge_dir() -> Path | None:
     candidates: list[Path] = []
     if settings.knowledge_dir:
         candidates.append(Path(settings.knowledge_dir))
-    # Repo root: backend/app/services/ai_knowledge.py -> parents[3]
     candidates.append(Path(__file__).resolve().parents[3] / "docs" / "knowledge")
     candidates.append(Path("/app/docs/knowledge"))
 
@@ -67,13 +72,15 @@ def _chunk_markdown(source: str, raw_text: str) -> list[KnowledgeChunk]:
 
 
 class KnowledgeRetriever:
-    """Lightweight pure-Python TF-IDF retriever over docs/knowledge/*.md."""
+    """Pure-Python Okapi BM25 retriever over docs/knowledge/*.md."""
 
     def __init__(self, knowledge_dir: Path | None = None) -> None:
         self.knowledge_dir = knowledge_dir or resolve_knowledge_dir()
         self.chunks: list[KnowledgeChunk] = []
         self._doc_freqs: Counter[str] = Counter()
         self._chunk_tokens: list[Counter[str]] = []
+        self._chunk_lens: list[int] = []
+        self._avg_doc_len: float = 1.0
         self._load()
 
     def _load(self) -> None:
@@ -84,7 +91,6 @@ class KnowledgeRetriever:
             raw = md_file.read_text(encoding="utf-8")
             for chunk in _chunk_markdown(md_file.name, raw):
                 self.chunks.append(chunk)
-                # Weight source filename and heading tokens higher
                 tokens = (
                     _tokenize(chunk.source.replace("-", " ").replace(".md", "")) * 2
                     + _tokenize(chunk.heading) * 2
@@ -92,14 +98,18 @@ class KnowledgeRetriever:
                 )
                 counts = Counter(tokens)
                 self._chunk_tokens.append(counts)
+                self._chunk_lens.append(sum(counts.values()))
                 for term in counts:
                     self._doc_freqs[term] += 1
 
-    def search(self, query: str, top_k: int = 4) -> list[RetrievedChunk]:
+        if self._chunk_lens:
+            self._avg_doc_len = max(sum(self._chunk_lens) / len(self._chunk_lens), 1.0)
+
+    def search(self, query: str, top_k: int = 4, max_per_source: int = 2) -> list[RetrievedChunk]:
         if not self.chunks:
             return []
 
-        query_terms = _tokenize(query)
+        query_terms = list(dict.fromkeys(_tokenize(query)))
         if not query_terms:
             return [
                 RetrievedChunk(
@@ -112,9 +122,13 @@ class KnowledgeRetriever:
             ]
 
         total_docs = len(self.chunks)
+        k1 = 1.5
+        b = 0.75
         scored: list[RetrievedChunk] = []
-        for chunk, counts in zip(self.chunks, self._chunk_tokens, strict=True):
-            doc_len = max(sum(counts.values()), 1)
+
+        for chunk, counts, doc_len in zip(
+            self.chunks, self._chunk_tokens, self._chunk_lens, strict=True
+        ):
             score = 0.0
             for term in query_terms:
                 tf = counts.get(term, 0)
@@ -122,7 +136,8 @@ class KnowledgeRetriever:
                     continue
                 df = self._doc_freqs.get(term, 1)
                 idf = math.log(1.0 + (total_docs - df + 0.5) / (df + 0.5))
-                score += (tf / doc_len) * idf
+                denom = tf + k1 * (1.0 - b + b * (doc_len / self._avg_doc_len))
+                score += idf * ((tf * (k1 + 1.0)) / denom)
             if score > 0:
                 scored.append(
                     RetrievedChunk(
@@ -134,7 +149,16 @@ class KnowledgeRetriever:
                 )
 
         scored.sort(key=lambda item: item.score, reverse=True)
-        return scored[:top_k]
+        selected: list[RetrievedChunk] = []
+        per_source: Counter[str] = Counter()
+        for item in scored:
+            if per_source[item.source] >= max_per_source:
+                continue
+            selected.append(item)
+            per_source[item.source] += 1
+            if len(selected) >= top_k:
+                break
+        return selected
 
 
 _default_retriever: KnowledgeRetriever | None = None
