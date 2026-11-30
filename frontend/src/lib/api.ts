@@ -1,6 +1,27 @@
-import { getActingUser } from "./actingUser";
+import { getAuthToken, type UserRole } from "./auth";
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? "";
+
+async function authFetch(input: string, init?: RequestInit): Promise<Response> {
+  const token = getAuthToken();
+  const headers = new Headers(init?.headers);
+  if (token) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
+  const response = await fetch(input, { ...init, headers });
+  if (response.status === 401) {
+    window.dispatchEvent(new CustomEvent("windconfig:unauthorized"));
+  }
+  return response;
+}
+
+export type LoginResponse = {
+  access_token: string;
+  token_type: string;
+  role: UserRole;
+  name: string;
+  email: string;
+};
 
 export type HealthResponse = {
   status: string;
@@ -204,6 +225,35 @@ export type AICompareDraftsResponse = {
   citations: CitationItem[];
 };
 
+export async function loginWithPassword(
+  email: string,
+  password: string,
+): Promise<LoginResponse> {
+  const response = await fetch(`${apiBaseUrl}/api/v1/auth/token`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password }),
+  });
+  if (!response.ok) {
+    const err = (await response.json().catch(() => ({}))) as { detail?: string };
+    throw new ApiError(response.status, err.detail ?? "Invalid email or password");
+  }
+  return response.json() as Promise<LoginResponse>;
+}
+
+export async function loginWithGoogleToken(idToken: string): Promise<LoginResponse> {
+  const response = await fetch(`${apiBaseUrl}/api/v1/auth/google`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id_token: idToken }),
+  });
+  if (!response.ok) {
+    const err = (await response.json().catch(() => ({}))) as { detail?: string };
+    throw new ApiError(response.status, err.detail ?? "Google sign-in failed");
+  }
+  return response.json() as Promise<LoginResponse>;
+}
+
 export async function getHealth(): Promise<HealthResponse> {
   const response = await fetch(`${apiBaseUrl}/api/v1/health`);
   if (!response.ok) {
@@ -230,7 +280,7 @@ export async function getCatalog(): Promise<CatalogResponse> {
 }
 
 export async function getContracts(): Promise<ContractSummary[]> {
-  const response = await fetch(`${apiBaseUrl}/api/v1/contracts`);
+  const response = await authFetch(`${apiBaseUrl}/api/v1/contracts`);
   if (!response.ok) {
     throw new Error("Could not load contracts");
   }
@@ -239,7 +289,7 @@ export async function getContracts(): Promise<ContractSummary[]> {
 }
 
 export async function getContract(contractId: string): Promise<ContractDetail> {
-  const response = await fetch(`${apiBaseUrl}/api/v1/contracts/${contractId}`);
+  const response = await authFetch(`${apiBaseUrl}/api/v1/contracts/${contractId}`);
   if (!response.ok) {
     throw new Error("Could not load contract details");
   }
@@ -250,7 +300,7 @@ export async function getAvailabilityConfiguration(
   contractId: string,
   configId: string,
 ): Promise<AvailabilityConfigDetail> {
-  const response = await fetch(
+  const response = await authFetch(
     `${apiBaseUrl}/api/v1/contracts/${contractId}/availability-configurations/${configId}`,
   );
   if (!response.ok) {
@@ -264,7 +314,7 @@ export async function getAvailabilityReadiness(
   configId: string,
   versionId: string,
 ): Promise<AvReadinessResponse> {
-  const response = await fetch(
+  const response = await authFetch(
     `${apiBaseUrl}/api/v1/contracts/${contractId}/availability-configurations/${configId}/versions/${versionId}/readiness`,
   );
   if (!response.ok) {
@@ -278,14 +328,9 @@ export async function publishAvailabilityVersion(
   configId: string,
   versionId: string,
 ): Promise<AvConfigVersion> {
-  const response = await fetch(
+  const response = await authFetch(
     `${apiBaseUrl}/api/v1/contracts/${contractId}/availability-configurations/${configId}/versions/${versionId}/publish`,
-    {
-      method: "POST",
-      headers: {
-        "X-User-Name": getActingUser(),
-      },
-    },
+    { method: "POST" },
   );
   if (!response.ok) {
     const errorBody = (await response.json().catch(() => ({}))) as { detail?: string };
@@ -298,14 +343,9 @@ export async function deleteAvailabilityConfiguration(
   contractId: string,
   configId: string,
 ): Promise<void> {
-  const response = await fetch(
+  const response = await authFetch(
     `${apiBaseUrl}/api/v1/contracts/${contractId}/availability-configurations/${configId}`,
-    {
-      method: "DELETE",
-      headers: {
-        "X-User-Name": getActingUser(),
-      },
-    },
+    { method: "DELETE" },
   );
   if (!response.ok) {
     const errorBody = (await response.json().catch(() => ({}))) as { detail?: string };
@@ -317,14 +357,11 @@ export async function createAvailabilityConfiguration(
   contractId: string,
   snapshotData: AvailabilitySnapshotDraft,
 ): Promise<AvailabilityConfigDetail> {
-  const response = await fetch(
+  const response = await authFetch(
     `${apiBaseUrl}/api/v1/contracts/${contractId}/availability-configurations`,
     {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-User-Name": getActingUser(),
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ snapshot_data: snapshotData }),
     },
   );
@@ -346,14 +383,11 @@ export async function saveAvailabilityDraft(
   baseVersion: number | null,
   snapshotData: AvailabilitySnapshotDraft,
 ): Promise<AvConfigVersion> {
-  const response = await fetch(
+  const response = await authFetch(
     `${apiBaseUrl}/api/v1/contracts/${contractId}/availability-configurations/${configId}/drafts`,
     {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-User-Name": getActingUser(),
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ base_version: baseVersion, snapshot_data: snapshotData }),
     },
   );
@@ -371,7 +405,7 @@ export async function getAvailabilityVersions(
   contractId: string,
   configId: string,
 ): Promise<AvConfigVersion[]> {
-  const response = await fetch(
+  const response = await authFetch(
     `${apiBaseUrl}/api/v1/contracts/${contractId}/availability-configurations/${configId}/versions`,
   );
   if (!response.ok) {
@@ -386,7 +420,7 @@ export async function getAvailabilityDiff(
   vFromId: string,
   vToId: string,
 ): Promise<AvDiffResponse> {
-  const response = await fetch(
+  const response = await authFetch(
     `${apiBaseUrl}/api/v1/contracts/${contractId}/availability-configurations/${configId}/diff?v_from=${encodeURIComponent(vFromId)}&v_to=${encodeURIComponent(vToId)}`,
   );
   if (!response.ok) {
@@ -408,7 +442,7 @@ export async function getAiSummary(
   configId: string,
   versionId: string,
 ): Promise<AISummaryResponse> {
-  const response = await fetch(
+  const response = await authFetch(
     `${apiBaseUrl}/api/v1/contracts/${contractId}/availability-configurations/${configId}/versions/${versionId}/ai/summary`,
     { method: "POST" },
   );
@@ -424,7 +458,7 @@ export async function getAiReadiness(
   configId: string,
   versionId: string,
 ): Promise<AIReadinessResponse> {
-  const response = await fetch(
+  const response = await authFetch(
     `${apiBaseUrl}/api/v1/contracts/${contractId}/availability-configurations/${configId}/versions/${versionId}/ai/readiness`,
     { method: "POST" },
   );
@@ -439,7 +473,7 @@ export async function askAiChat(
   question: string,
   contractId?: string,
 ): Promise<AIChatResponse> {
-  const response = await fetch(`${apiBaseUrl}/api/v1/ai/chat`, {
+  const response = await authFetch(`${apiBaseUrl}/api/v1/ai/chat`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ question, contract_id: contractId ?? null }),
@@ -457,7 +491,7 @@ export async function compareDraftsWithAi(
   vFromId: string,
   vToId: string,
 ): Promise<AICompareDraftsResponse> {
-  const response = await fetch(
+  const response = await authFetch(
     `${apiBaseUrl}/api/v1/contracts/${contractId}/availability-configurations/${configId}/ai/compare-drafts`,
     {
       method: "POST",
@@ -476,14 +510,9 @@ export async function cloneAvailabilityConfiguration(
   contractId: string,
   configId: string,
 ): Promise<AvailabilityConfigDetail> {
-  const response = await fetch(
+  const response = await authFetch(
     `${apiBaseUrl}/api/v1/contracts/${contractId}/availability-configurations/${configId}/clone`,
-    {
-      method: "POST",
-      headers: {
-        "X-User-Name": getActingUser(),
-      },
-    },
+    { method: "POST" },
   );
   if (!response.ok) {
     const err = (await response.json().catch(() => ({}))) as { detail?: string };

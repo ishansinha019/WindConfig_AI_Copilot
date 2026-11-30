@@ -22,6 +22,7 @@ import {
   type AvailabilityConfigSummary,
   cloneAvailabilityConfiguration,
 } from "@/lib/api";
+import { useAuth } from "@/context/auth-context";
 
 type AvConfigMiniCardProps = {
   contractId: string;
@@ -44,6 +45,9 @@ export function AvConfigMiniCard({
 }: AvConfigMiniCardProps) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { can } = useAuth();
+  const canEdit = can("configurator");
+  const canAdmin = can("admin");
   const wizardPath = `/contracts/${contractId}/configurations/${config.id}`;
 
   const cloneMutation = useMutation({
@@ -116,43 +120,46 @@ export function AvConfigMiniCard({
             <DropdownMenuContent align="end">
               <DropdownMenuItem onClick={() => navigate(wizardPath)}>
                 <Pencil className="mr-2 h-3.5 w-3.5" />
-                Edit
+                {canEdit ? "Edit" : "View"}
               </DropdownMenuItem>
-              <DropdownMenuItem
-                disabled={cloneMutation.isPending}
-                onClick={() => cloneMutation.mutate()}
-              >
-                <Copy className="mr-2 h-3.5 w-3.5" />
-                {cloneMutation.isPending ? "Cloning..." : "Clone"}
-              </DropdownMenuItem>
-              {isPublished ? (
-                <TooltipProvider>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <div>
-                        <DropdownMenuItem
-                          disabled
-                          className="cursor-not-allowed text-muted-foreground"
-                        >
-                          <Trash2 className="mr-2 h-3.5 w-3.5" />
-                          Delete
-                        </DropdownMenuItem>
-                      </div>
-                    </TooltipTrigger>
-                    <TooltipContent>
-                      Published configurations cannot be deleted.
-                    </TooltipContent>
-                  </Tooltip>
-                </TooltipProvider>
-              ) : (
+              {canAdmin && (
                 <DropdownMenuItem
-                  className="text-destructive focus:text-destructive"
-                  onClick={() => onRequestDelete(config)}
+                  disabled={cloneMutation.isPending}
+                  onClick={() => cloneMutation.mutate()}
                 >
-                  <Trash2 className="mr-2 h-3.5 w-3.5" />
-                  Delete
+                  <Copy className="mr-2 h-3.5 w-3.5" />
+                  {cloneMutation.isPending ? "Cloning..." : "Clone"}
                 </DropdownMenuItem>
               )}
+              {canAdmin &&
+                (isPublished ? (
+                  <TooltipProvider>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <div>
+                          <DropdownMenuItem
+                            disabled
+                            className="cursor-not-allowed text-muted-foreground"
+                          >
+                            <Trash2 className="mr-2 h-3.5 w-3.5" />
+                            Delete
+                          </DropdownMenuItem>
+                        </div>
+                      </TooltipTrigger>
+                      <TooltipContent>
+                        Published configurations cannot be deleted.
+                      </TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
+                ) : (
+                  <DropdownMenuItem
+                    className="text-destructive focus:text-destructive"
+                    onClick={() => onRequestDelete(config)}
+                  >
+                    <Trash2 className="mr-2 h-3.5 w-3.5" />
+                    Delete
+                  </DropdownMenuItem>
+                ))}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>

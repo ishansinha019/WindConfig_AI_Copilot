@@ -9,6 +9,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
+from app.core.auth import TokenPayload, get_current_user
 from app.core.config import settings
 from app.db.session import get_db
 from app.schemas.ai import (
@@ -97,6 +98,7 @@ def ai_status_endpoint() -> AIStatusResponse:
 @router.post("/ai/chat", response_model=AIChatResponse)
 def ai_chat_endpoint(
     payload: AIChatRequest,
+    _user: TokenPayload = Depends(get_current_user),
     _: None = Depends(enforce_ai_rate_limit),
     db: Session = Depends(get_db),
 ) -> AIChatResponse:
@@ -130,6 +132,7 @@ def ai_summary_endpoint(
     contract_id: UUID,
     acid: UUID,
     vid: UUID,
+    _user: TokenPayload = Depends(get_current_user),
     _: None = Depends(enforce_ai_rate_limit),
     db: Session = Depends(get_db),
 ) -> AISummaryResponse:
@@ -149,6 +152,7 @@ def ai_readiness_endpoint(
     contract_id: UUID,
     acid: UUID,
     vid: UUID,
+    _user: TokenPayload = Depends(get_current_user),
     _: None = Depends(enforce_ai_rate_limit),
     db: Session = Depends(get_db),
 ) -> AIReadinessResponse:
@@ -171,6 +175,7 @@ def ai_compare_drafts_endpoint(
     contract_id: UUID,
     acid: UUID,
     payload: CompareDraftsRequest,
+    _user: TokenPayload = Depends(get_current_user),
     _: None = Depends(enforce_ai_rate_limit),
     db: Session = Depends(get_db),
 ) -> AICompareDraftsResponse:

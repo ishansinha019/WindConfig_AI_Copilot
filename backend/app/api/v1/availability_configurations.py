@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, Query, Response, status
+from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.orm import Session
 
+from app.core.auth import TokenPayload, UserRole, get_current_user, require_role
 from app.db.session import get_db
-from app.models.configuration import DEMO_ACTOR
 from app.schemas.availability_configuration import (
     AvailabilityConfigDetail,
     AvailabilityConfigListResponse,
@@ -37,18 +38,14 @@ router = APIRouter(
     tags=["availability-configurations"],
 )
 
-
-def get_acting_user(
-    x_user_name: str | None = Header(default=None, alias="X-User-Name"),
-) -> str:
-    if x_user_name and x_user_name.strip():
-        return x_user_name.strip()
-    return DEMO_ACTOR
+# Shorthand dependency alias
+CurrentUser = Annotated[TokenPayload, Depends(get_current_user)]
 
 
 @router.get("", response_model=AvailabilityConfigListResponse)
 def list_av_configs_endpoint(
     contract_id: UUID,
+    _user: CurrentUser,
     db: Session = Depends(get_db),
 ) -> AvailabilityConfigListResponse:
     items = list_availability_configurations(db=db, contract_id=contract_id)
@@ -63,14 +60,14 @@ def list_av_configs_endpoint(
 def create_av_config_endpoint(
     contract_id: UUID,
     payload: CreateAvailabilityConfigRequest,
-    actor: str = Depends(get_acting_user),
+    user: Annotated[TokenPayload, Depends(require_role(UserRole.configurator))],
     db: Session = Depends(get_db),
 ) -> AvailabilityConfigDetail:
     return create_availability_configuration(
         db=db,
         contract_id=contract_id,
         snapshot=payload.snapshot_data,
-        actor=actor,
+        actor=user.name,
     )
 
 
@@ -78,6 +75,7 @@ def create_av_config_endpoint(
 def get_av_config_endpoint(
     contract_id: UUID,
     acid: UUID,
+    _user: CurrentUser,
     db: Session = Depends(get_db),
 ) -> AvailabilityConfigDetail:
     return get_availability_configuration(db=db, contract_id=contract_id, acid=acid)
@@ -92,7 +90,7 @@ def save_av_draft_endpoint(
     contract_id: UUID,
     acid: UUID,
     payload: SaveAvDraftRequest,
-    actor: str = Depends(get_acting_user),
+    user: Annotated[TokenPayload, Depends(require_role(UserRole.configurator))],
     db: Session = Depends(get_db),
 ) -> AvConfigVersionResponse:
     version = save_av_draft(
@@ -101,7 +99,7 @@ def save_av_draft_endpoint(
         acid=acid,
         base_version=payload.base_version,
         snapshot=payload.snapshot_data,
-        actor=actor,
+        actor=user.name,
     )
     return AvConfigVersionResponse.model_validate(version)
 
@@ -110,6 +108,7 @@ def save_av_draft_endpoint(
 def list_av_versions_endpoint(
     contract_id: UUID,
     acid: UUID,
+    _user: CurrentUser,
     db: Session = Depends(get_db),
 ) -> list[AvConfigVersionResponse]:
     versions = list_av_versions(db=db, contract_id=contract_id, acid=acid)
@@ -121,6 +120,7 @@ def get_av_version_endpoint(
     contract_id: UUID,
     acid: UUID,
     vid: UUID,
+    _user: CurrentUser,
     db: Session = Depends(get_db),
 ) -> AvConfigVersionResponse:
     version = get_av_version(db=db, contract_id=contract_id, acid=acid, vid=vid)
@@ -132,6 +132,7 @@ def get_av_readiness_endpoint(
     contract_id: UUID,
     acid: UUID,
     vid: UUID,
+    _user: CurrentUser,
     db: Session = Depends(get_db),
 ) -> AvValidationReadinessResponse:
     contract = _load_contract_with_assets(db, contract_id)
@@ -145,7 +146,7 @@ def publish_av_version_endpoint(
     contract_id: UUID,
     acid: UUID,
     vid: UUID,
-    actor: str = Depends(get_acting_user),
+    user: Annotated[TokenPayload, Depends(require_role(UserRole.publisher))],
     db: Session = Depends(get_db),
 ) -> AvConfigVersionResponse:
     version = publish_av_version(
@@ -153,7 +154,7 @@ def publish_av_version_endpoint(
         contract_id=contract_id,
         acid=acid,
         vid=vid,
-        actor=actor,
+        actor=user.name,
     )
     return AvConfigVersionResponse.model_validate(version)
 
@@ -162,6 +163,7 @@ def publish_av_version_endpoint(
 def get_av_diff_endpoint(
     contract_id: UUID,
     acid: UUID,
+    _user: CurrentUser,
     v_from: UUID = Query(...),
     v_to: UUID = Query(...),
     db: Session = Depends(get_db),
@@ -175,6 +177,7 @@ def get_av_diff_endpoint(
 def delete_av_config_endpoint(
     contract_id: UUID,
     acid: UUID,
+    _user: Annotated[TokenPayload, Depends(require_role(UserRole.admin))],
     db: Session = Depends(get_db),
 ) -> Response:
     delete_availability_configuration(db=db, contract_id=contract_id, acid=acid)
@@ -189,12 +192,12 @@ def delete_av_config_endpoint(
 def clone_av_config_endpoint(
     contract_id: UUID,
     acid: UUID,
-    actor: str = Depends(get_acting_user),
+    user: Annotated[TokenPayload, Depends(require_role(UserRole.admin))],
     db: Session = Depends(get_db),
 ) -> AvailabilityConfigDetail:
     return clone_availability_configuration(
         db=db,
         contract_id=contract_id,
         acid=acid,
-        actor=actor,
+        actor=user.name,
     )

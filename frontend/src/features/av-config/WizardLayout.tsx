@@ -4,6 +4,7 @@ import { CheckCircle2, ChevronLeft, ChevronRight, Save } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { useAuth } from "@/context/auth-context";
 import { cn } from "@/lib/utils";
 
 export const WIZARD_STEPS = [
@@ -32,6 +33,8 @@ export function WizardLayout({
   onSaveDraft,
   children,
 }: WizardLayoutProps) {
+  const { can } = useAuth();
+  const canSave = can("configurator");
   return (
     <div className="grid gap-6 lg:grid-cols-[260px_1fr]">
       {/* Left step navigation */}
@@ -112,10 +115,16 @@ export function WizardLayout({
                 Unsaved changes
               </Badge>
             )}
-            <Button type="button" size="sm" disabled={isSaving} onClick={onSaveDraft}>
-              <Save className="mr-1.5 h-4 w-4" />
-              {isSaving ? "Saving..." : "Save draft"}
-            </Button>
+            {canSave ? (
+              <Button type="button" size="sm" disabled={isSaving} onClick={onSaveDraft}>
+                <Save className="mr-1.5 h-4 w-4" />
+                {isSaving ? "Saving..." : "Save draft"}
+              </Button>
+            ) : (
+              <Badge variant="outline" className="text-xs text-muted-foreground">
+                Read-only (Viewer)
+              </Badge>
+            )}
           </div>
         </div>
       </div>

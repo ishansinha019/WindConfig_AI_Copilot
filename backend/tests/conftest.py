@@ -4,6 +4,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.core.auth import UserRole, create_access_token
 from app.db.base import Base
 from app.db.session import get_db
 from app.main import app
@@ -27,7 +28,7 @@ def db_session() -> Session:
 
 
 @pytest.fixture
-def client(db_session: Session) -> TestClient:
+def unauthenticated_client(db_session: Session) -> TestClient:
     def override_get_db():
         yield db_session
 
@@ -35,3 +36,10 @@ def client(db_session: Session) -> TestClient:
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def client(unauthenticated_client: TestClient) -> TestClient:
+    token = create_access_token("admin@windconfig.demo", UserRole.admin, "Alex Admin")
+    unauthenticated_client.headers.update({"Authorization": f"Bearer {token}"})
+    return unauthenticated_client

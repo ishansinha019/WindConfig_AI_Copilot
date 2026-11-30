@@ -17,6 +17,12 @@ class Settings(BaseSettings):
     ai_rate_limit_per_minute: int = 15
     knowledge_dir: str | None = None
 
+    # Auth
+    jwt_secret: str = "windconfig-dev-secret-key-change-in-production"
+    jwt_algorithm: str = "HS256"
+    jwt_expire_minutes: int = 60 * 8  # 8 hours
+    google_client_id: str | None = None  # Optional; needed only for Google OAuth
+
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 
     @field_validator("database_url", mode="before")

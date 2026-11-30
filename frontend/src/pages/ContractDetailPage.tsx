@@ -11,11 +11,14 @@ import { Link, useParams } from "react-router-dom";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/context/auth-context";
 import { AiAssistantPanel } from "@/features/ai/AiAssistantPanel";
 import { getContract } from "../lib/api";
 
 export function ContractDetailPage() {
   const { contractId } = useParams<{ contractId: string }>();
+  const { can } = useAuth();
+  const canCreate = can("configurator");
 
   const detailQuery = useQuery({
     queryKey: ["contract", contractId],
@@ -57,12 +60,18 @@ export function ContractDetailPage() {
                 Each configuration is versioned under its own GUID and can be edited or published independently.
               </p>
             </div>
-            <Button asChild size="sm">
-              <Link to={`/contracts/${contract.id}/configurations/new`}>
-                <Plus className="mr-1.5 h-4 w-4" />
-                New Configuration
-              </Link>
-            </Button>
+            {canCreate ? (
+              <Button asChild size="sm">
+                <Link to={`/contracts/${contract.id}/configurations/new`}>
+                  <Plus className="mr-1.5 h-4 w-4" />
+                  New Configuration
+                </Link>
+              </Button>
+            ) : (
+              <Badge variant="outline" className="text-xs text-muted-foreground">
+                Read-only (Viewer)
+              </Badge>
+            )}
           </div>
 
           {contract.availability_configurations.length === 0 ? (

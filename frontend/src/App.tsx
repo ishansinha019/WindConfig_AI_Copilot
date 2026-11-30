@@ -1,16 +1,28 @@
-import { Link, Navigate, Route, Routes } from "react-router-dom";
-import { Wind } from "lucide-react";
+import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { LogOut, Wind } from "lucide-react";
 
-import { ActingUserPicker } from "./components/ActingUserPicker";
 import { HealthStatus } from "./components/HealthStatus";
 import { ThemeToggle } from "./components/ThemeToggle";
+import { Button } from "./components/ui/button";
 import { Toaster } from "./components/ui/sonner";
+import { useAuth } from "./context/auth-context";
 import homepageBg from "./images/contractpage.jpg";
+import { ROLE_META } from "./lib/auth";
 import { AvConfigWizardPage } from "./pages/AvConfigWizardPage";
 import { ContractDetailPage } from "./pages/ContractDetailPage";
 import { HomePage } from "./pages/HomePage";
+import { LoginPage } from "./pages/LoginPage";
 
-export function App() {
+function ProtectedLayout() {
+  const { user, isAuthenticated, logout } = useAuth();
+  const location = useLocation();
+
+  if (!isAuthenticated || !user) {
+    return <Navigate to="/login" state={{ from: location.pathname }} replace />;
+  }
+
+  const roleMeta = ROLE_META[user.role];
+
   return (
     <main
       className="relative min-h-screen bg-slate-950 bg-cover bg-center bg-fixed text-foreground"
@@ -35,9 +47,27 @@ export function App() {
             </span>
           </Link>
           <div className="flex flex-wrap items-center gap-3">
-            <ActingUserPicker />
+            <div className="flex items-center gap-2 rounded-md border border-border/80 bg-background/80 px-2.5 py-1 text-xs">
+              <span className="font-medium text-foreground">{user.name}</span>
+              <span
+                className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${roleMeta.badgeClass}`}
+              >
+                {roleMeta.label}
+              </span>
+            </div>
             <HealthStatus />
             <ThemeToggle />
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={logout}
+              className="h-8 gap-1.5 text-xs"
+              aria-label="Sign out"
+            >
+              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              Sign out
+            </Button>
           </div>
         </div>
       </header>
@@ -57,7 +87,18 @@ export function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </section>
-      <Toaster />
     </main>
+  );
+}
+
+export function App() {
+  return (
+    <>
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/*" element={<ProtectedLayout />} />
+      </Routes>
+      <Toaster />
+    </>
   );
 }

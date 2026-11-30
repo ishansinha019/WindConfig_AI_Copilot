@@ -124,18 +124,17 @@ def test_create_av_config_guid_and_acting_user_and_roundtrip(
     res1 = client.post(
         f"/api/v1/contracts/{COASTAL_PLAINS_ID}/availability-configurations",
         json={"snapshot_data": snap1},
-        headers={"X-User-Name": "Avery Demo"},
     )
     assert res1.status_code == 201
     c1 = res1.json()
     assert c1["name"] == "Renewal 2030 TBA"
-    assert c1["created_by"] == "Avery Demo"
-    assert c1["updated_by"] == "Avery Demo"
+    assert c1["created_by"] == "Alex Admin"
+    assert c1["updated_by"] == "Alex Admin"
     assert c1["latest_version"]["version_number"] == 1
-    assert c1["latest_version"]["created_by"] == "Avery Demo"
+    assert c1["latest_version"]["created_by"] == "Alex Admin"
     assert c1["latest_version"]["snapshot_data"] == snap1
 
-    # Second config gets a distinct GUID; missing X-User-Name falls back to "Demo User"
+    # Second config gets a distinct GUID
     snap2 = _make_valid_snapshot("Renewal 2031 YBA", turbine_ids[4:], alarms_by_cat, calc_type="YBA", formula_code="YBA_STD")
     res2 = client.post(
         f"/api/v1/contracts/{COASTAL_PLAINS_ID}/availability-configurations",
@@ -144,7 +143,7 @@ def test_create_av_config_guid_and_acting_user_and_roundtrip(
     assert res2.status_code == 201
     c2 = res2.json()
     assert c2["id"] != c1["id"]
-    assert c2["created_by"] == "Demo User"
+    assert c2["created_by"] == "Alex Admin"
 
     # Reload by GUID preserves full wizard JSON
     get_res = client.get(f"/api/v1/contracts/{COASTAL_PLAINS_ID}/availability-configurations/{c1['id']}")
@@ -204,11 +203,10 @@ def test_save_draft_occ_conflict_and_foreign_scoping(
     v2_res = client.post(
         f"/api/v1/contracts/{COASTAL_PLAINS_ID}/availability-configurations/{acid}/drafts",
         json={"base_version": 1, "snapshot_data": snap},
-        headers={"X-User-Name": "Sage Demo"},
     )
     assert v2_res.status_code == 201
     assert v2_res.json()["version_number"] == 2
-    assert v2_res.json()["created_by"] == "Sage Demo"
+    assert v2_res.json()["created_by"] == "Alex Admin"
 
     # Stale base_version=1 -> 409 Conflict
     conflict_res = client.post(
@@ -411,19 +409,17 @@ def test_clone_av_config_generates_unique_names_and_new_guid(
     orig = client.post(
         f"/api/v1/contracts/{COASTAL_PLAINS_ID}/availability-configurations",
         json={"snapshot_data": snap},
-        headers={"X-User-Name": "Avery Demo"},
     ).json()
 
     c1 = client.post(
         f"/api/v1/contracts/{COASTAL_PLAINS_ID}/availability-configurations/{orig['id']}/clone",
-        headers={"X-User-Name": "Rowan Demo"},
     )
     assert c1.status_code == 201
     d1 = c1.json()
     assert d1["id"] != orig["id"]
     assert d1["name"] == "Baseline 2028 (Copy)"
     assert d1["status"] == "draft"
-    assert d1["created_by"] == "Rowan Demo"
+    assert d1["created_by"] == "Alex Admin"
     assert d1["latest_version"]["version_number"] == 1
     assert d1["latest_version"]["snapshot_data"]["basic_details"]["name"] == "Baseline 2028 (Copy)"
     assert d1["latest_version"]["snapshot_data"]["turbine_ids"] == cp_turbines[:3]

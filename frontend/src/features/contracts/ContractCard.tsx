@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
+import { useAuth } from "@/context/auth-context";
 import type { AvailabilityConfigSummary, ContractSummary } from "@/lib/api";
 import { AvConfigCarousel } from "./AvConfigCarousel";
 import { DeleteAvConfigDialog } from "./DeleteAvConfigDialog";
@@ -38,6 +39,8 @@ function getIconAccent(seed: string): string {
 
 export function ContractCard({ contract }: { contract: ContractSummary }) {
   const [configToDelete, setConfigToDelete] = useState<AvailabilityConfigSummary | null>(null);
+  const { can } = useAuth();
+  const canCreate = can("configurator");
   const configs = contract.availability_configurations;
   const iconClass = getIconAccent(contract.order_reason || contract.id);
 
@@ -133,17 +136,19 @@ export function ContractCard({ contract }: { contract: ContractSummary }) {
                 {configs.length} {configs.length === 1 ? "Configuration" : "Configurations"}
               </Badge>
             </div>
-            <Button
-              asChild
-              variant="outline"
-              size="icon"
-              className="h-7 w-7"
-              aria-label={`New availability configuration for ${contract.name}`}
-            >
-              <Link to={`/contracts/${contract.id}/configurations/new`}>
-                <Plus className="h-4 w-4" />
-              </Link>
-            </Button>
+            {canCreate && (
+              <Button
+                asChild
+                variant="outline"
+                size="icon"
+                className="h-7 w-7"
+                aria-label={`New availability configuration for ${contract.name}`}
+              >
+                <Link to={`/contracts/${contract.id}/configurations/new`}>
+                  <Plus className="h-4 w-4" />
+                </Link>
+              </Button>
+            )}
           </div>
 
           <AvConfigCarousel

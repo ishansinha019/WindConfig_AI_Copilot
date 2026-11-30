@@ -1,10 +1,17 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
+
+async function loginAsAdmin(page: Page) {
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/login/);
+  await page.getByRole("button", { name: /Admin/i }).click();
+  await expect(page).toHaveURL("/");
+}
 
 test.describe("Availability Configuration Wizard", () => {
   test("blocked publish shows readiness errors and jumps to step", async ({ page }) => {
     const uniqueName = `E2E Blocked ${Date.now()}`;
 
-    await page.goto("/");
+    await loginAsAdmin(page);
     await expect(page.getByText("Coastal Plains Service Agreement")).toBeVisible();
 
     // Click "+" on Coastal Plains Service Agreement
@@ -48,7 +55,7 @@ test.describe("Availability Configuration Wizard", () => {
   test("happy path: create 4-step configuration, save draft, and publish", async ({ page }) => {
     const uniqueName = `E2E Publish ${Date.now()}`;
 
-    await page.goto("/");
+    await loginAsAdmin(page);
     await page
       .getByRole("link", {
         name: "New availability configuration for Coastal Plains Service Agreement",

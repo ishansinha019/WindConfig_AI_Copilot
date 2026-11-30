@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
+import { useAuth } from "@/context/auth-context";
 import {
   getAvailabilityReadiness,
   publishAvailabilityVersion,
@@ -41,6 +42,8 @@ export function ReviewPublishPanel({
   onJumpToStep,
 }: ReviewPublishPanelProps) {
   const queryClient = useQueryClient();
+  const { can } = useAuth();
+  const canPublishRole = can("publisher");
 
   const readinessQuery = useQuery({
     queryKey: ["av-readiness", contractId, configId, latestVersionId],
@@ -67,6 +70,7 @@ export function ReviewPublishPanel({
 
   const readiness = readinessQuery.data;
   const canPublish =
+    canPublishRole &&
     !isNew &&
     !isDirty &&
     !isAlreadyPublished &&
@@ -83,19 +87,26 @@ export function ReviewPublishPanel({
           </p>
         </div>
 
-        <Button
-          type="button"
-          size="sm"
-          disabled={!canPublish}
-          onClick={() => publishMutation.mutate()}
-        >
-          <Send className="mr-1.5 h-3.5 w-3.5" />
-          {isAlreadyPublished
-            ? "Published"
-            : publishMutation.isPending
-              ? "Publishing..."
-              : "Publish"}
-        </Button>
+        <div className="flex items-center gap-2">
+          {!canPublishRole && (
+            <Badge variant="outline" className="text-[11px] text-muted-foreground">
+              Requires Publisher role
+            </Badge>
+          )}
+          <Button
+            type="button"
+            size="sm"
+            disabled={!canPublish}
+            onClick={() => publishMutation.mutate()}
+          >
+            <Send className="mr-1.5 h-3.5 w-3.5" />
+            {isAlreadyPublished
+              ? "Published"
+              : publishMutation.isPending
+                ? "Publishing..."
+                : "Publish"}
+          </Button>
+        </div>
       </CardHeader>
 
       <CardContent className="space-y-5">
